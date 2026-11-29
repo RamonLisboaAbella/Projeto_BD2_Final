@@ -2,7 +2,7 @@
 -- =====================================================
 -- SISTEMA DE MANUTENÇÃO DE COMPUTADORES
 -- MODELO FÍSICO - SQL SERVER
--- TOTAL: 17 TABELAS
+-- TOTAL: 16 TABELAS
 -- =====================================================
 
 -- 1. CLIENTE
@@ -45,31 +45,31 @@ CREATE TABLE equipamento (
     observacao VARCHAR(200),
 
     CONSTRAINT fk_equipamento_cliente
-        FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
+        FOREIGN KEY (id_cliente)
+        REFERENCES cliente(id_cliente),
 
     CONSTRAINT fk_equipamento_tipo
         FOREIGN KEY (id_tipo_equipamento)
         REFERENCES tipo_equipamento(id_tipo_equipamento),
 
     CONSTRAINT fk_equipamento_marca
-        FOREIGN KEY (id_marca) REFERENCES marca(id_marca),
+        FOREIGN KEY (id_marca)
+        REFERENCES marca(id_marca),
 
-    CONSTRAINT ux_equipamento_numero_serie UNIQUE (numero_serie)
+    CONSTRAINT ux_equipamento_numero_serie
+        UNIQUE (numero_serie)
 );
 
-CREATE INDEX ix_equipamento_cliente ON equipamento(id_cliente);
-CREATE INDEX ix_equipamento_tipo ON equipamento(id_tipo_equipamento);
-CREATE INDEX ix_equipamento_marca ON equipamento(id_marca);
+CREATE INDEX ix_equipamento_cliente
+ON equipamento(id_cliente);
 
--- 5. STATUS DA ORDEM DE SERVIÇO
-CREATE TABLE status_os (
-    id_status_os TINYINT IDENTITY(1,1) PRIMARY KEY,
-    descricao VARCHAR(30) NOT NULL,
+CREATE INDEX ix_equipamento_tipo
+ON equipamento(id_tipo_equipamento);
 
-    CONSTRAINT ux_status_os_descricao UNIQUE (descricao)
-);
+CREATE INDEX ix_equipamento_marca
+ON equipamento(id_marca);
 
--- 6. TÉCNICO
+-- 5. TÉCNICO
 CREATE TABLE tecnico (
     id_tecnico SMALLINT IDENTITY(1,1) PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
@@ -81,12 +81,12 @@ CREATE TABLE tecnico (
     CONSTRAINT ux_tecnico_cpf UNIQUE (cpf)
 );
 
--- 7. ORDEM DE SERVIÇO
+-- 6. ORDEM DE SERVIÇO
 CREATE TABLE ordem_servico (
     id_ordem_servico INT IDENTITY(1,1) PRIMARY KEY,
     id_equipamento INT NOT NULL,
     id_tecnico SMALLINT,
-    id_status_os TINYINT NOT NULL DEFAULT 1,
+    status TINYINT NOT NULL DEFAULT 1,
     dt_abertura DATETIME NOT NULL DEFAULT GETDATE(),
     dt_conclusao DATETIME,
     defeito_relatado VARCHAR(300) NOT NULL,
@@ -99,30 +99,42 @@ CREATE TABLE ordem_servico (
         FOREIGN KEY (id_tecnico)
         REFERENCES tecnico(id_tecnico),
 
-    CONSTRAINT fk_os_status
-        FOREIGN KEY (id_status_os)
-        REFERENCES status_os(id_status_os),
+    CONSTRAINT ck_os_status
+        CHECK (status IN (1, 2, 3)),
 
     CONSTRAINT ck_os_datas
         CHECK (dt_conclusao IS NULL OR dt_conclusao >= dt_abertura)
 );
 
-CREATE INDEX ix_os_equipamento ON ordem_servico(id_equipamento);
-CREATE INDEX ix_os_tecnico ON ordem_servico(id_tecnico);
-CREATE INDEX ix_os_status ON ordem_servico(id_status_os);
+CREATE INDEX ix_os_equipamento
+ON ordem_servico(id_equipamento);
 
--- 8. SERVIÇO
+CREATE INDEX ix_os_tecnico
+ON ordem_servico(id_tecnico);
+
+CREATE INDEX ix_os_status
+ON ordem_servico(status);
+
+-- STATUS DA OS:
+-- 1 = ABERTA
+-- 2 = EM ANDAMENTO
+-- 3 = CONCLUÍDA
+
+-- 7. SERVIÇO
 CREATE TABLE servico (
     id_servico SMALLINT IDENTITY(1,1) PRIMARY KEY,
     descricao VARCHAR(100) NOT NULL,
     valor_base DECIMAL(10,2) NOT NULL,
     tempo_estimado_min SMALLINT,
 
-    CONSTRAINT ux_servico_descricao UNIQUE (descricao),
-    CONSTRAINT ck_servico_valor CHECK (valor_base >= 0)
+    CONSTRAINT ux_servico_descricao
+        UNIQUE (descricao),
+
+    CONSTRAINT ck_servico_valor
+        CHECK (valor_base >= 0)
 );
 
--- 9. SERVIÇOS DA ORDEM DE SERVIÇO
+-- 8. SERVIÇOS DA ORDEM DE SERVIÇO
 CREATE TABLE os_servico (
     id_ordem_servico INT NOT NULL,
     id_servico SMALLINT NOT NULL,
@@ -140,13 +152,17 @@ CREATE TABLE os_servico (
         FOREIGN KEY (id_servico)
         REFERENCES servico(id_servico),
 
-    CONSTRAINT ck_os_servico_quantidade CHECK (quantidade > 0),
-    CONSTRAINT ck_os_servico_valor CHECK (valor_cobrado >= 0)
+    CONSTRAINT ck_os_servico_quantidade
+        CHECK (quantidade > 0),
+
+    CONSTRAINT ck_os_servico_valor
+        CHECK (valor_cobrado >= 0)
 );
 
-CREATE INDEX ix_os_servico_servico ON os_servico(id_servico);
+CREATE INDEX ix_os_servico_servico
+ON os_servico(id_servico);
 
--- 10. FORNECEDOR
+-- 9. FORNECEDOR
 CREATE TABLE fornecedor (
     id_fornecedor INT IDENTITY(1,1) PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
@@ -157,18 +173,20 @@ CREATE TABLE fornecedor (
     estado CHAR(2),
     dt_cadastro DATE NOT NULL DEFAULT CAST(GETDATE() AS DATE),
 
-    CONSTRAINT ux_fornecedor_cnpj UNIQUE (cnpj)
+    CONSTRAINT ux_fornecedor_cnpj
+        UNIQUE (cnpj)
 );
 
--- 11. CATEGORIA DE PEÇA
+-- 10. CATEGORIA DE PEÇA
 CREATE TABLE categoria_peca (
     id_categoria_peca TINYINT IDENTITY(1,1) PRIMARY KEY,
     nome VARCHAR(50) NOT NULL,
 
-    CONSTRAINT ux_categoria_peca_nome UNIQUE (nome)
+    CONSTRAINT ux_categoria_peca_nome
+        UNIQUE (nome)
 );
 
--- 12. PEÇA
+-- 11. PEÇA
 CREATE TABLE peca (
     id_peca INT IDENTITY(1,1) PRIMARY KEY,
     id_fornecedor INT NOT NULL,
@@ -187,15 +205,23 @@ CREATE TABLE peca (
         FOREIGN KEY (id_categoria_peca)
         REFERENCES categoria_peca(id_categoria_peca),
 
-    CONSTRAINT ck_peca_preco CHECK (preco >= 0),
-    CONSTRAINT ck_peca_estoque CHECK (estoque_atual >= 0),
-    CONSTRAINT ck_peca_estoque_minimo CHECK (estoque_minimo >= 0)
+    CONSTRAINT ck_peca_preco
+        CHECK (preco >= 0),
+
+    CONSTRAINT ck_peca_estoque
+        CHECK (estoque_atual >= 0),
+
+    CONSTRAINT ck_peca_estoque_minimo
+        CHECK (estoque_minimo >= 0)
 );
 
-CREATE INDEX ix_peca_fornecedor ON peca(id_fornecedor);
-CREATE INDEX ix_peca_categoria ON peca(id_categoria_peca);
+CREATE INDEX ix_peca_fornecedor
+ON peca(id_fornecedor);
 
--- 13. PEÇAS DA ORDEM DE SERVIÇO
+CREATE INDEX ix_peca_categoria
+ON peca(id_categoria_peca);
+
+-- 12. PEÇAS DA ORDEM DE SERVIÇO
 CREATE TABLE os_peca (
     id_ordem_servico INT NOT NULL,
     id_peca INT NOT NULL,
@@ -213,21 +239,26 @@ CREATE TABLE os_peca (
         FOREIGN KEY (id_peca)
         REFERENCES peca(id_peca),
 
-    CONSTRAINT ck_os_peca_quantidade CHECK (quantidade > 0),
-    CONSTRAINT ck_os_peca_preco CHECK (preco_unitario >= 0)
+    CONSTRAINT ck_os_peca_quantidade
+        CHECK (quantidade > 0),
+
+    CONSTRAINT ck_os_peca_preco
+        CHECK (preco_unitario >= 0)
 );
 
-CREATE INDEX ix_os_peca_peca ON os_peca(id_peca);
+CREATE INDEX ix_os_peca_peca
+ON os_peca(id_peca);
 
--- 14. FORMA DE PAGAMENTO
+-- 13. FORMA DE PAGAMENTO
 CREATE TABLE forma_pagamento (
     id_forma_pagamento TINYINT IDENTITY(1,1) PRIMARY KEY,
     descricao VARCHAR(30) NOT NULL,
 
-    CONSTRAINT ux_forma_pagamento_descricao UNIQUE (descricao)
+    CONSTRAINT ux_forma_pagamento_descricao
+        UNIQUE (descricao)
 );
 
--- 15. PAGAMENTO
+-- 14. PAGAMENTO
 CREATE TABLE pagamento (
     id_pagamento INT IDENTITY(1,1) PRIMARY KEY,
     id_ordem_servico INT NOT NULL,
@@ -244,41 +275,42 @@ CREATE TABLE pagamento (
         FOREIGN KEY (id_forma_pagamento)
         REFERENCES forma_pagamento(id_forma_pagamento),
 
-    CONSTRAINT ck_pagamento_valor CHECK (valor > 0),
-    CONSTRAINT ck_pagamento_status CHECK (status IN (1, 2, 3))
+    CONSTRAINT ck_pagamento_valor
+        CHECK (valor > 0),
+
+    CONSTRAINT ck_pagamento_status
+        CHECK (status IN (1, 2, 3))
 );
 
-CREATE INDEX ix_pagamento_os ON pagamento(id_ordem_servico);
-CREATE INDEX ix_pagamento_forma ON pagamento(id_forma_pagamento);
+CREATE INDEX ix_pagamento_os
+ON pagamento(id_ordem_servico);
 
--- 16. HISTÓRICO DE STATUS DA OS
+CREATE INDEX ix_pagamento_forma
+ON pagamento(id_forma_pagamento);
+
+-- 15. HISTÓRICO DE STATUS DA OS
 CREATE TABLE historico_status_os (
     id_historico INT IDENTITY(1,1) PRIMARY KEY,
     id_ordem_servico INT NOT NULL,
-    id_status_anterior TINYINT,
-    id_status_novo TINYINT NOT NULL,
+    status_anterior TINYINT,
+    status_novo TINYINT NOT NULL,
     dt_alteracao DATETIME NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT fk_historico_os
         FOREIGN KEY (id_ordem_servico)
         REFERENCES ordem_servico(id_ordem_servico),
 
-    CONSTRAINT fk_historico_status_anterior
-        FOREIGN KEY (id_status_anterior)
-        REFERENCES status_os(id_status_os),
+    CONSTRAINT ck_historico_status_anterior
+        CHECK (status_anterior IS NULL OR status_anterior IN (1, 2, 3)),
 
-    CONSTRAINT fk_historico_status_novo
-        FOREIGN KEY (id_status_novo)
-        REFERENCES status_os(id_status_os)
+    CONSTRAINT ck_historico_status_novo
+        CHECK (status_novo IN (1, 2, 3))
 );
 
 CREATE INDEX ix_historico_os_data
 ON historico_status_os(id_ordem_servico, dt_alteracao);
 
-CREATE INDEX ix_historico_status
-ON historico_status_os(id_status_novo);
-
--- 17. GARANTIA
+-- 16. GARANTIA
 CREATE TABLE garantia (
     id_garantia INT IDENTITY(1,1) PRIMARY KEY,
     id_ordem_servico INT NOT NULL,
@@ -290,12 +322,13 @@ CREATE TABLE garantia (
         FOREIGN KEY (id_ordem_servico)
         REFERENCES ordem_servico(id_ordem_servico),
 
-    CONSTRAINT ux_garantia_os UNIQUE (id_ordem_servico),
+    CONSTRAINT ux_garantia_os
+        UNIQUE (id_ordem_servico),
 
     CONSTRAINT ck_garantia_prazo
         CHECK (prazo_dias BETWEEN 1 AND 365)
 );
 
 -- =====================================================
--- FIM DO SCRIPT - 17 TABELAS
+-- FIM DO SCRIPT - 16 TABELAS
 -- =====================================================
