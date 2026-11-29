@@ -10,17 +10,28 @@ Aplicação com interface gráfica para manipular as ordens de serviço do banco
 
 ```
 crud/
+├── main.py             # ponto de entrada da interface (python main.py)
 ├── requirements.txt
 ├── README.md
-└── backend/
-    ├── conexao.py       # configuração da conexão com o SQL Server
-    ├── os_dao.py        # SELECT, INSERT, UPDATE e DELETE (funções usadas pela interface)
-    └── teste_os_dao.py  # teste de persistência das operações no banco
+├── backend/
+│   ├── conexao.py       # configuração da conexão com o SQL Server
+│   ├── os_dao.py        # SELECT, INSERT, UPDATE e DELETE (funções usadas pela interface)
+│   └── teste_os_dao.py  # teste de persistência das operações no banco
+└── interface/
+    ├── janela_principal.py  # listagem das OS, busca e botões Nova/Editar/Excluir
+    ├── formulario_os.py     # formulário da OS e grade de serviços (mestre-detalhe)
+    ├── formato.py           # formatação de datas (dd/mm/aaaa) e valores (R$)
+    ├── estilo.py            # cores, fontes e tema visual das telas
+    └── backend_demo.py      # dados de exemplo em memória para o modo --demo
 ```
 
 ## Configuração
 
-1. Criar o banco com o script DDL e popular com o script DML (pasta `scripts/`).
+1. Criar e popular o banco no SQL Server (SSMS ou `sqlcmd`), executando os scripts da pasta `scripts/` **nesta ordem** (por causa das chaves estrangeiras):
+   1. `ddl/tabelas/00_criar_banco.sql` até `ddl/tabelas/17_garantia.sql`, em ordem numérica
+   2. todos os arquivos de `ddl/indices/`
+   3. `dml/00_limpar_dados.sql`
+   4. o script de carga dos dados de exemplo da pasta `dml/`
 2. Instalar o driver ODBC do SQL Server (recomendado: [ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)).
 3. Instalar as dependências (dentro da pasta `crud`):
 
@@ -38,6 +49,22 @@ crud/
    | `BD_DRIVER` | automático | Driver ODBC (escolhe o mais novo instalado) |
 
    Exemplo no PowerShell: `$env:BD_SERVIDOR = "localhost\SQLEXPRESS"`
+
+## Interface gráfica
+
+A tela é feita com Tkinter/ttk e é executada **de dentro da pasta `crud`**:
+
+```bash
+python main.py
+```
+
+Ela mostra a listagem das ordens de serviço (nº, cliente, equipamento, técnico, status, abertura, conclusão e total em R$), com campo de busca e os botões **Nova OS**, **Editar** e **Excluir**. O formulário edita a OS junto com os seus serviços (`os_servico`) no mesmo lugar. A busca filtra enquanto se digita e clicar no título de uma coluna ordena a lista.
+
+Para testar a tela **sem banco de dados**, use o modo de demonstração, que usa dados de exemplo em memória:
+
+```bash
+python main.py --demo
+```
 
 ## Teste do backend
 
