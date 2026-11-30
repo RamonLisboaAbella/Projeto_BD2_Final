@@ -3,7 +3,7 @@ Camada de acesso a dados do CRUD de Ordem de Serviço (issue #13).
 
 Tabela principal: ordem_servico
 Detalhe (mestre-detalhe): os_servico (serviços executados na OS)
-Tabelas de apoio (combos): equipamento, tecnico, status_os, servico
+Tabelas de apoio (combos): equipamento, tecnico, servico
 
 Todas as funções abrem a própria conexão. As operações de escrita rodam em
 uma única transação: se qualquer comando falhar, nada é gravado (rollback).
@@ -28,11 +28,14 @@ class ErroOrdemServico(Exception):
     """Erro de validação ou de banco de dados, com mensagem para o usuário."""
 
 
+# ordem_servico.status (ck_os_status)
+STATUS_OS = {1: "Aberta", 2: "Em andamento", 3: "Concluída"}
+
 # Mensagens amigáveis para as constraints do script DDL
 MENSAGENS_CONSTRAINTS = {
     "fk_os_equipamento": "O equipamento informado não existe.",
     "fk_os_tecnico": "O técnico informado não existe.",
-    "fk_os_status": "O status informado não existe.",
+    "ck_os_status": "O status informado não existe.",
     "ck_os_datas": "A data de conclusão não pode ser anterior à data de abertura.",
     "fk_os_servico_servico": "Um dos serviços informados não existe.",
     "pk_os_servico": "O mesmo serviço foi informado mais de uma vez na OS.",
@@ -178,7 +181,7 @@ def listar_ordens():
                c.nome                          AS cliente,
                m.nome + ' ' + e.modelo         AS equipamento,
                t.nome                          AS tecnico,
-               s.descricao                     AS status,
+               CASE os.status WHEN 1 THEN 'Aberta' WHEN 2 THEN 'Em andamento' ELSE 'Concluída' END AS status,
                os.dt_abertura,
                os.dt_conclusao,
                COALESCE(sv.total_servicos, 0) + COALESCE(pc.total_pecas, 0) AS total
@@ -186,7 +189,6 @@ def listar_ordens():
         INNER JOIN equipamento e ON e.id_equipamento = os.id_equipamento
         INNER JOIN cliente     c ON c.id_cliente     = e.id_cliente
         INNER JOIN marca       m ON m.id_marca       = e.id_marca
-        INNER JOIN status_os   s ON s.id_status_os   = os.id_status_os
         LEFT  JOIN tecnico     t ON t.id_tecnico     = os.id_tecnico
         -- totais agregados antes do JOIN para não multiplicar linhas quando a OS
         -- tem vários serviços e várias peças ao mesmo tempo
@@ -207,15 +209,15 @@ def obter_ordem(id_ordem_servico):
 
     ordens = _consultar(
         """
-        SELECT os.id_ordem_servico, os.id_equipamento, os.id_tecnico, os.id_status_os,
+        SELECT os.id_ordem_servico, os.id_equipamento, os.id_tecnico, os.status AS id_status_os,
                os.dt_abertura, os.dt_conclusao, os.defeito_relatado,
                c.nome AS cliente, m.nome + ' ' + e.modelo AS equipamento,
-               t.nome AS tecnico, s.descricao AS status
+               t.nome AS tecnico,
+               CASE os.status WHEN 1 THEN 'Aberta' WHEN 2 THEN 'Em andamento' ELSE 'Concluída' END AS status
         FROM ordem_servico os
         INNER JOIN equipamento e ON e.id_equipamento = os.id_equipamento
         INNER JOIN cliente     c ON c.id_cliente     = e.id_cliente
         INNER JOIN marca       m ON m.id_marca       = e.id_marca
-        INNER JOIN status_os   s ON s.id_status_os   = os.id_status_os
         LEFT  JOIN tecnico     t ON t.id_tecnico     = os.id_tecnico
         WHERE os.id_ordem_servico = ?;
         """,
@@ -260,12 +262,12 @@ def inserir_ordem(id_equipamento, id_tecnico, id_status_os, defeito_relatado, it
             sql_insert = "INSERT INTO ordem_servico (id_equipamento, id_tecnico, defeito_relatado) VALUES (?, ?, ?);"
             parametros = (id_equipamento, id_tecnico, defeito_relatado)
         else:
-            sql_insert = ("INSERT INTO ordem_servico (id_equipamento, id_tecnico, id_status_os, defeito_relatado) "
+            sql_insert = ("INSERT INTO ordem_servico (id_equipamento, id_tecnico, status, defeito_relatado) "
                           "VALUES (?, ?, ?, ?);")
             parametros = (id_equipamento, id_tecnico, id_status_os, defeito_relatado)
 
         # SCOPE_IDENTITY() em vez de OUTPUT INSERTED: o SQL Server não aceita OUTPUT sem INTO
-        # em tabelas com trigger, e a trigger de histórico de status (issue #9) fica em ordem_servico.
+        # em tabelas com trigger, e assim a inserção continua funcionando se ordem_servico ganhar uma trigger.
         cursor.execute(f"SET NOCOUNT ON; {sql_insert} SELECT CAST(SCOPE_IDENTITY() AS INT);", parametros)
         while cursor.description is None and cursor.nextset():
             pass
@@ -303,7 +305,7 @@ def atualizar_ordem(id_ordem_servico, id_equipamento, id_tecnico, id_status_os,
             UPDATE ordem_servico
                SET id_equipamento   = ?,
                    id_tecnico       = ?,
-                   id_status_os     = ?,
+                   status           = ?,
                    defeito_relatado = ?,
                    dt_conclusao     = ?
              WHERE id_ordem_servico = ?;
@@ -377,7 +379,8 @@ def listar_tecnicos():
 
 
 def listar_status():
-    return _consultar("SELECT id_status_os, descricao FROM status_os ORDER BY id_status_os;")
+    """Situações da OS (mesmos valores da constraint ck_os_status)."""
+    return [{"id_status_os": codigo, "descricao": descricao} for codigo, descricao in STATUS_OS.items()]
 
 
 def listar_servicos():

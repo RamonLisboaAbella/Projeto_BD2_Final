@@ -32,17 +32,16 @@ SELECT 'peca', COUNT(*) FROM dbo.peca
 UNION ALL
 SELECT 'servico', COUNT(*) FROM dbo.servico
 UNION ALL
-SELECT 'status_os', COUNT(*) FROM dbo.status_os
-UNION ALL
 SELECT 'tecnico', COUNT(*) FROM dbo.tecnico
 UNION ALL
 SELECT 'tipo_equipamento', COUNT(*) FROM dbo.tipo_equipamento
 ORDER BY tabela;
 GO
 
-SELECT id_status_os, descricao
-FROM dbo.status_os
-WHERE id_status_os = 1;
+SELECT status, COUNT(*) AS total_os
+FROM dbo.ordem_servico
+GROUP BY status
+ORDER BY status;
 GO
 
 SELECT OBJECT_NAME(parent_object_id) AS tabela, name AS constraint_nome, type_desc AS tipo

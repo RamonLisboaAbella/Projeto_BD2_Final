@@ -36,10 +36,8 @@ _TECNICOS = {
 
 _STATUS = {
     1: "Aberta",
-    2: "Em Analise",
-    5: "Em Reparo",
-    8: "Concluida",
-    9: "Cancelada",
+    2: "Em andamento",
+    3: "Concluida",
 }
 
 _SERVICOS = {
@@ -77,7 +75,7 @@ def _popular():
     global _proximo_id
     _ordens.clear()
     _ordens[1] = _nova_os(
-        1, 1, 8, "Notebook nao liga e esquentava muito.",
+        1, 1, 3, "Notebook nao liga e esquentava muito.",
         datetime(2025, 9, 10, 9, 30), datetime(2025, 9, 12, 14, 0),
         [{"id_servico": 1, "quantidade": 1, "valor_cobrado": Decimal("180.00")},
          {"id_servico": 3, "quantidade": 1, "valor_cobrado": Decimal("150.00")}],
@@ -87,7 +85,7 @@ def _popular():
         datetime(2025, 10, 2, 11, 0), None,
         [{"id_servico": 12, "quantidade": 1, "valor_cobrado": Decimal("110.00")}])
     _ordens[3] = _nova_os(
-        3, 9, 5, "Trocar memoria RAM e revisar o equipamento.",  # tecnico 9 esta inativo
+        3, 9, 2, "Trocar memoria RAM e revisar o equipamento.",  # tecnico 9 esta inativo
         datetime(2025, 11, 5, 15, 20), None,
         [{"id_servico": 5, "quantidade": 2, "valor_cobrado": Decimal("70.00")}])
     _proximo_id = 4

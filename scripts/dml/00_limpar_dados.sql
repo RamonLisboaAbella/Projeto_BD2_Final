@@ -14,7 +14,6 @@ DELETE FROM dbo.categoria_peca;
 DELETE FROM dbo.fornecedor;
 DELETE FROM dbo.servico;
 DELETE FROM dbo.tecnico;
-DELETE FROM dbo.status_os;
 DELETE FROM dbo.marca;
 DELETE FROM dbo.tipo_equipamento;
 DELETE FROM dbo.cliente;
@@ -42,8 +41,6 @@ IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo
     DBCC CHECKIDENT ('dbo.servico', RESEED, 0);
 IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.tecnico')) IS NOT NULL
     DBCC CHECKIDENT ('dbo.tecnico', RESEED, 0);
-IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.status_os')) IS NOT NULL
-    DBCC CHECKIDENT ('dbo.status_os', RESEED, 0);
 IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.marca')) IS NOT NULL
     DBCC CHECKIDENT ('dbo.marca', RESEED, 0);
 IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.tipo_equipamento')) IS NOT NULL

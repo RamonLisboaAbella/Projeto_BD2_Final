@@ -3,7 +3,7 @@
 Aplicação com interface gráfica para manipular as ordens de serviço do banco `manutencao_computadores` (issue #13).
 
 - **Tabela do CRUD:** `ordem_servico`, com os serviços da OS (`os_servico`) editados no mesmo formulário (mestre-detalhe).
-- **Tabelas de apoio (combos):** `equipamento`, `tecnico`, `status_os` e `servico`.
+- **Tabelas de apoio (combos):** `equipamento`, `tecnico` e `servico` (o status é a coluna `ordem_servico.status`: 1 = aberta, 2 = em andamento, 3 = concluída).
 - **Stack:** Python 3 + Tkinter/ttk (interface) + pyodbc (SQL Server).
 
 ## Estrutura
@@ -28,10 +28,10 @@ crud/
 ## Configuração
 
 1. Criar e popular o banco no SQL Server (SSMS ou `sqlcmd`), executando os scripts da pasta `scripts/` **nesta ordem** (por causa das chaves estrangeiras):
-   1. `ddl/tabelas/00_criar_banco.sql` até `ddl/tabelas/17_garantia.sql`, em ordem numérica
-   2. todos os arquivos de `ddl/indices/`
+   1. `ddl/tabelas/00_criar_banco.sql` até `ddl/tabelas/16_garantia.sql`, em ordem numérica
+   2. os arquivos de `ddl/indices/`, `ddl/funcoes/`, `ddl/procedimentos-armazenados/` e `ddl/gatilhos/`
    3. `dml/00_limpar_dados.sql`
-   4. o script de carga dos dados de exemplo da pasta `dml/`
+   4. `dml/01_dml_todas_tabelas.sql`
 2. Instalar o driver ODBC do SQL Server (recomendado: [ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)).
 3. Instalar as dependências (dentro da pasta `crud`):
 

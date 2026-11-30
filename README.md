@@ -14,7 +14,7 @@ Maria Luiza - [MariaLuizaCR](https://github.com/MariaLuizaCR)
 
 ### Modelo Físico
 
-Utilizamos a ferramenta de modelagem de dados [dbdiagram.io](https://dbdiagram.io/) para criação do modelo físico do banco de dados (17 tabelas, relacionamentos, constraints `PK`, `FK`, `CHECK` e `DEFAULT`).
+Utilizamos a ferramenta de modelagem de dados [dbdiagram.io](https://dbdiagram.io/) para criação do modelo físico do banco de dados (16 tabelas, relacionamentos, constraints `PK`, `FK`, `CHECK` e `DEFAULT`).
 
 Arquivo fonte: [modelo.dbml](modelo_fisico/modelo.dbml)<br>
 
@@ -30,9 +30,13 @@ Para este projeto foi utilizado o SGBD **Microsoft SQL Server**.
 
 Abaixo seguem os scripts SQL organizados no repositório:
 
-- [Tabelas (DDL — `00_criar_banco.sql` a `17_garantia.sql`)](scripts/ddl/tabelas)
-- [DML e Objetos do Banco (`00_limpar_dados.sql`, `01_dml_tabelas_base.sql`, `99_validar_carga_constraints.sql` e `objetos_do_banco.sql`)](scripts/dml)
-- [Objetos do Banco (`objetos_do_banco.sql`)](scripts/dml/objetos_do_banco.sql)
+- [Tabelas (`00_criar_banco.sql` a `16_garantia.sql`)](scripts/ddl/tabelas)
+- [Índices](scripts/ddl/indices)
+- [Gatilhos](scripts/ddl/gatilhos)
+- [Procedimentos armazenados](scripts/ddl/procedimentos-armazenados)
+- [Funções](scripts/ddl/funcoes)
+- [DML](scripts/dml)
+- [Perguntas de negócio](scripts/consultas) e [planos de execução](scripts/consultas/planos)
 
 ### Código Fonte do CRUD
 
@@ -45,7 +49,7 @@ Aplicação desktop com interface gráfica para cadastrar, listar, editar e excl
 
 ### Passos para execução do CRUD
 
-1. Criar e popular o banco no SQL Server executando os scripts da pasta [scripts](scripts) nesta ordem: as [tabelas](scripts/ddl/tabelas) (`00` a `17`) e os scripts de [DML](scripts/dml) (`00_limpar_dados.sql`, `01_dml_tabelas_base.sql`, `objetos_do_banco.sql` e `99_validar_carga_constraints.sql`).
+1. Criar e popular o banco no SQL Server executando os scripts da pasta [scripts](scripts) nesta ordem: as [tabelas](scripts/ddl/tabelas) (`00` a `16`), os [índices](scripts/ddl/indices), a [função](scripts/ddl/funcoes), a [stored procedure](scripts/ddl/procedimentos-armazenados), a [trigger](scripts/ddl/gatilhos) e o [DML](scripts/dml) (`00_limpar_dados.sql`, `01_dml_todas_tabelas.sql` e `99_validar_carga_constraints.sql`). O `00_criar_banco.sql` apaga as tabelas existentes.
 
 2. Instalar o [ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server).
 
@@ -76,7 +80,11 @@ Mais detalhes sobre variáveis de conexão, funções do backend e testes de per
 
 ### Relatório Final
 
-Os arquivos do relatório final ficam armazenados na pasta [relatorio-final](relatorio-final). *(Adicionar o link direto para o documento `.docx`/`.pdf` assim que for enviado para a pasta.)*
+O relatório final está disponível em [PDF](relatorio-final/relatorio_final.pdf) e [Word](relatorio-final/relatorio_final.docx).
+
+### Apresentação
+
+Os slides estão em [apresentacao/apresentacao.pdf](apresentacao/apresentacao.pdf).
 
 ### Referências Bibliográficas
 

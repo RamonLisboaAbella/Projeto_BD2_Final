@@ -2,7 +2,7 @@
 /* Database: manutencao_computadores                            */
 /*==============================================================*/
 /* Executar antes dos demais arquivos desta pasta, na ordem     */
-/* numérica (01 a 17), por causa das chaves estrangeiras.       */
+/* numérica (01 a 16), por causa das chaves estrangeiras.       */
 /*==============================================================*/
 IF DB_ID('manutencao_computadores') IS NULL
     CREATE DATABASE manutencao_computadores;
@@ -25,7 +25,6 @@ DROP TABLE IF EXISTS os_servico;
 DROP TABLE IF EXISTS servico;
 DROP TABLE IF EXISTS ordem_servico;
 DROP TABLE IF EXISTS tecnico;
-DROP TABLE IF EXISTS status_os;
 DROP TABLE IF EXISTS equipamento;
 DROP TABLE IF EXISTS marca;
 DROP TABLE IF EXISTS tipo_equipamento;
