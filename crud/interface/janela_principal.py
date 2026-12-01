@@ -6,19 +6,21 @@ from datetime import datetime
 from decimal import Decimal
 
 from . import estilo, formato
+from .estilo import px
 from .formulario_os import FormularioOS
 
 
 # (chave interna, titulo, largura)
 COLUNAS = [
     ("numero", "Nº", 50),
-    ("cliente", "Cliente", 165),
-    ("equipamento", "Equipamento", 160),
-    ("tecnico", "Técnico", 150),
-    ("status", "Status", 115),
+    ("cliente", "Cliente", 160),
+    ("equipamento", "Equipamento", 150),
+    ("tecnico", "Técnico", 145),
+    ("status", "Status", 110),
     ("abertura", "Abertura", 90),
     ("conclusao", "Conclusão", 90),
-    ("total", "Total", 110),
+    ("total", "Total", 105),
+    ("garantia", "Garantia", 125),
 ]
 
 # como ordenar cada coluna ao clicar no cabeçalho
@@ -31,14 +33,16 @@ ORDENACAO = {
     "abertura": lambda o: o.get("dt_abertura") or datetime.min,
     "conclusao": lambda o: o.get("dt_conclusao") or datetime.min,
     "total": lambda o: Decimal(str(o.get("total") or 0)),
+    "garantia": lambda o: o.get("garantia") or "",
 }
 
 
 class JanelaPrincipal(ttk.Frame):
-    def __init__(self, raiz, backend, subtitulo="Manutenção de computadores"):
+    def __init__(self, raiz, backend, subtitulo="Manutenção de computadores", garantias=None):
         super().__init__(raiz)
         self.raiz = raiz
         self.backend = backend
+        self.garantias = garantias  # acesso à tabela garantia (opcional)
         self.subtitulo = subtitulo
         self.ordens = []
         self.coluna_ordem = "numero"
@@ -49,31 +53,31 @@ class JanelaPrincipal(ttk.Frame):
 
     def _montar(self):
         # faixa de título
-        topo = tk.Frame(self, background=estilo.CABECALHO, padx=18, pady=12)
+        topo = tk.Frame(self, background=estilo.CABECALHO, padx=px(18), pady=px(12))
         topo.pack(fill="x")
         tk.Label(topo, text="Ordens de Serviço", font=estilo.FONTE_TITULO,
                  background=estilo.CABECALHO, foreground="white").pack(anchor="w")
         tk.Label(topo, text=self.subtitulo, background=estilo.CABECALHO,
                  foreground=estilo.CABECALHO_TEXTO).pack(anchor="w")
 
-        conteudo = ttk.Frame(self, padding=(16, 14, 16, 10))
+        conteudo = ttk.Frame(self, padding=px((16, 14, 16, 10)))
         conteudo.pack(fill="both", expand=True)
 
         # barra de busca e ações
         barra = ttk.Frame(conteudo)
-        barra.pack(fill="x", pady=(0, 10))
+        barra.pack(fill="x", pady=px((0, 10)))
 
         ttk.Label(barra, text="Buscar:").pack(side="left")
         self.var_busca = tk.StringVar()
         self.var_busca.trace_add("write", lambda *args: self._filtrar())
         entrada = ttk.Entry(barra, textvariable=self.var_busca, width=32)
-        entrada.pack(side="left", padx=(6, 6))
+        entrada.pack(side="left", padx=px((6, 6)))
         ttk.Button(barra, text="Limpar", command=lambda: self.var_busca.set("")).pack(side="left")
-        ttk.Button(barra, text="⟳  Atualizar", command=self.atualizar_lista).pack(side="left", padx=6)
+        ttk.Button(barra, text="⟳  Atualizar", command=self.atualizar_lista).pack(side="left", padx=px(6))
 
         ttk.Button(barra, text="Excluir", style="Perigo.TButton",
                    command=self._excluir).pack(side="right")
-        ttk.Button(barra, text="Editar", command=self._editar).pack(side="right", padx=6)
+        ttk.Button(barra, text="Editar", command=self._editar).pack(side="right", padx=px(6))
         ttk.Button(barra, text="+  Nova OS", style="Primario.TButton",
                    command=self._nova).pack(side="right")
 
@@ -92,15 +96,16 @@ class JanelaPrincipal(ttk.Frame):
             ancora = "e" if chave in ("numero", "total") else "w"
             if chave in ("abertura", "conclusao"):
                 ancora = "center"
-            self.tabela.column(chave, width=largura, anchor=ancora)
+            self.tabela.column(chave, width=px(largura), anchor=ancora)
         estilo.zebrar(self.tabela)
+        self.tabela.tag_configure("retorno", foreground=estilo.ALERTA_TEXTO)
         self.tabela.pack(side="left", fill="both", expand=True)
         self.tabela.bind("<Double-1>", lambda evento: self._editar())
         self.tabela.bind("<Delete>", lambda evento: self._excluir())
 
         self.var_rodape = tk.StringVar()
         ttk.Label(conteudo, textvariable=self.var_rodape, style="Dica.TLabel").pack(
-            anchor="w", pady=(8, 0))
+            anchor="w", pady=px((8, 0)))
 
     def atualizar_lista(self, selecionar=None):
         try:
@@ -108,7 +113,30 @@ class JanelaPrincipal(ttk.Frame):
         except self.backend.ErroOrdemServico as erro:
             messagebox.showerror("Erro", str(erro))
             return
+        self._marcar_garantias()
         self._filtrar(selecionar)
+
+    def _marcar_garantias(self):
+        """Preenche a coluna Garantia: retorno de outra OS ou validade da garantia da própria OS."""
+        if self.garantias is None:
+            return
+        try:
+            retornos = self.garantias.listar_retornos()
+            validades = self.garantias.listar_garantias()
+        except self.backend.ErroOrdemServico as erro:
+            messagebox.showerror("Erro", f"Não foi possível carregar as garantias:\n{erro}")
+            return
+        hoje = datetime.now().date()
+        for ordem in self.ordens:
+            id_os = ordem["id_ordem_servico"]
+            if id_os in retornos:
+                ordem["garantia"] = f"Retorno da OS {retornos[id_os]}"
+            elif id_os in validades:
+                fim = validades[id_os]
+                if fim >= hoje:
+                    ordem["garantia"] = f"Até {formato.formatar_data(fim)}"
+                else:
+                    ordem["garantia"] = "Vencida"
 
     def _ordenar(self, coluna):
         if self.coluna_ordem == coluna:
@@ -136,9 +164,11 @@ class JanelaPrincipal(ttk.Frame):
             linha = self._formatar_linha(ordem)
             if texto and texto not in " ".join(str(valor).lower() for valor in linha):
                 continue
-            tag = "par" if mostradas % 2 == 0 else "impar"
+            tags = ["par" if mostradas % 2 == 0 else "impar"]
+            if (ordem.get("garantia") or "").startswith("Retorno"):
+                tags.append("retorno")
             self.tabela.insert("", "end", iid=str(ordem["id_ordem_servico"]),
-                               values=linha, tags=(tag,))
+                               values=linha, tags=tags)
             mostradas += 1
             soma += Decimal(str(ordem.get("total") or 0))
         self._atualizar_cabecalhos()
@@ -163,6 +193,7 @@ class JanelaPrincipal(ttk.Frame):
             formato.formatar_data(ordem.get("dt_abertura")),
             formato.formatar_data(ordem.get("dt_conclusao")),
             formato.formatar_valor(ordem.get("total")),
+            ordem.get("garantia") or "",
         )
 
     def _id_selecionado(self):
@@ -173,14 +204,14 @@ class JanelaPrincipal(ttk.Frame):
         return int(selecao[0])
 
     def _nova(self):
-        FormularioOS(self.raiz, self.backend, id_ordem=None,
+        FormularioOS(self.raiz, self.backend, id_ordem=None, garantias=self.garantias,
                      ao_salvar=lambda id_os: self.atualizar_lista(selecionar=id_os))
 
     def _editar(self):
         id_os = self._id_selecionado()
         if id_os is None:
             return
-        FormularioOS(self.raiz, self.backend, id_ordem=id_os,
+        FormularioOS(self.raiz, self.backend, id_ordem=id_os, garantias=self.garantias,
                      ao_salvar=lambda id_os: self.atualizar_lista(selecionar=id_os))
 
     def _excluir(self):

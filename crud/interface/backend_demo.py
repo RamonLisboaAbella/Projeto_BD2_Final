@@ -6,7 +6,7 @@ retorno e as mesmas mensagens de erro), mas guarda tudo em memória, sem banco
 de dados. Serve para testar a tela sem precisar do SQL Server.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 
@@ -53,11 +53,12 @@ _SERVICOS = {
 # ---------------------------------------------------------------------------
 
 _ordens = {}
+_garantias = {}  # id da OS -> {"dt_inicio", "prazo_dias", "cobertura"}
 _proximo_id = 1
 
 
 def _nova_os(id_equipamento, id_tecnico, id_status_os, defeito, abertura, conclusao,
-             itens, tem_pagamento=False, tem_garantia=False):
+             itens, tem_pagamento=False):
     return {
         "id_equipamento": id_equipamento,
         "id_tecnico": id_tecnico,
@@ -67,19 +68,23 @@ def _nova_os(id_equipamento, id_tecnico, id_status_os, defeito, abertura, conclu
         "defeito_relatado": defeito,
         "itens": itens,
         "tem_pagamento": tem_pagamento,
-        "tem_garantia": tem_garantia,
     }
 
 
 def _popular():
     global _proximo_id
     _ordens.clear()
+    _garantias.clear()
+    hoje = datetime.now().replace(second=0, microsecond=0)
+    # OS 1 concluida ha pouco tempo e com garantia de 90 dias (datas relativas a hoje)
     _ordens[1] = _nova_os(
         1, 1, 3, "Notebook nao liga e esquentava muito.",
-        datetime(2025, 9, 10, 9, 30), datetime(2025, 9, 12, 14, 0),
+        hoje - timedelta(days=40), hoje - timedelta(days=38),
         [{"id_servico": 1, "quantidade": 1, "valor_cobrado": Decimal("180.00")},
          {"id_servico": 3, "quantidade": 1, "valor_cobrado": Decimal("150.00")}],
         tem_pagamento=True)  # tem pagamento -> exclusao deve ser bloqueada
+    _garantias[1] = {"dt_inicio": (hoje - timedelta(days=38)).date(), "prazo_dias": 90,
+                     "cobertura": "Formatacao e limpeza"}
     _ordens[2] = _nova_os(
         2, None, 1, "Sistema lento e com muitos pop-ups.",
         datetime(2025, 10, 2, 11, 0), None,
@@ -88,7 +93,12 @@ def _popular():
         3, 9, 2, "Trocar memoria RAM e revisar o equipamento.",  # tecnico 9 esta inativo
         datetime(2025, 11, 5, 15, 20), None,
         [{"id_servico": 5, "quantidade": 2, "valor_cobrado": Decimal("70.00")}])
-    _proximo_id = 4
+    # OS 4: o equipamento da OS 1 voltou dentro da garantia (retorno)
+    _ordens[4] = _nova_os(
+        1, 1, 2, "Retorno: notebook voltou a esquentar.",
+        hoje - timedelta(days=5), None,
+        [{"id_servico": 3, "quantidade": 1, "valor_cobrado": Decimal("0.00")}])
+    _proximo_id = 5
 
 
 _popular()
@@ -176,6 +186,14 @@ def _conferir_tecnico(id_tecnico):
 def _conferir_status(id_status_os):
     if id_status_os not in _STATUS:
         raise ErroOrdemServico("O status informado nao existe.")
+
+
+def _validar_conclusao(id_status_os, dt_conclusao):
+    """Mesma regra do backend real: data de conclusao so existe em OS concluida."""
+    if id_status_os == 3 and dt_conclusao is None:
+        raise ErroOrdemServico("Informe a data de conclusao da OS concluida.")
+    if id_status_os != 3 and dt_conclusao is not None:
+        raise ErroOrdemServico("A data de conclusao so pode ser informada quando a OS esta concluida.")
 
 
 def _total_itens(itens):
@@ -282,8 +300,10 @@ def inserir_ordem(id_equipamento, id_tecnico, id_status_os, defeito_relatado, it
 
     novo_id = _proximo_id
     _proximo_id += 1
+    agora = datetime.now()
+    # OS inserida ja concluida recebe a mesma data em abertura e conclusao
     _ordens[novo_id] = _nova_os(id_equipamento, id_tecnico, id_status_os, defeito_relatado,
-                                datetime.now(), None, itens)
+                                agora, agora if id_status_os == 3 else None, itens)
     return novo_id
 
 
@@ -295,6 +315,7 @@ def atualizar_ordem(id_ordem_servico, id_equipamento, id_tecnico, id_status_os,
     id_status_os = _validar_id(id_status_os, "status")
     defeito_relatado = _validar_defeito(defeito_relatado)
     dt_conclusao = _validar_data(dt_conclusao)
+    _validar_conclusao(id_status_os, dt_conclusao)
     itens = _validar_itens(itens)
 
     ordem = _ordens.get(id_ordem_servico)
@@ -323,6 +344,90 @@ def excluir_ordem(id_ordem_servico):
         raise ErroOrdemServico(f"A ordem de servico {id_ordem_servico} nao foi encontrada.")
     if ordem["tem_pagamento"]:
         raise ErroOrdemServico("A OS possui pagamento registrado e nao pode ser excluida.")
-    if ordem["tem_garantia"]:
+    if id_ordem_servico in _garantias:
         raise ErroOrdemServico("A OS possui garantia registrada e nao pode ser excluida.")
     del _ordens[id_ordem_servico]
+
+
+# ---------------------------------------------------------------------------
+# Garantia (imita backend/garantia_dao.py)
+# ---------------------------------------------------------------------------
+
+PRAZO_PADRAO = 90
+
+
+def _fim_garantia(garantia):
+    return garantia["dt_inicio"] + timedelta(days=garantia["prazo_dias"])
+
+
+def _cobre(garantia, ordem_garantia, momento):
+    """A garantia cobre o momento: depois da conclusao e ate o ultimo dia do prazo."""
+    return (ordem_garantia["dt_conclusao"] is not None
+            and momento > ordem_garantia["dt_conclusao"]
+            and momento.date() <= _fim_garantia(garantia))
+
+
+def garantia_ativa(id_equipamento, data_referencia=None, ignorar_os=None):
+    id_equipamento = _validar_id(id_equipamento, "equipamento")
+    momento = data_referencia or datetime.now()
+    candidatas = []
+    for id_os, garantia in _garantias.items():
+        ordem = _ordens.get(id_os)
+        if (ordem and id_os != ignorar_os and ordem["id_equipamento"] == id_equipamento
+                and _cobre(garantia, ordem, momento)):
+            candidatas.append((garantia["dt_inicio"], id_os))
+    if not candidatas:
+        return None
+    _, id_os = max(candidatas)
+    garantia = _garantias[id_os]
+    return {"id_ordem_servico": id_os, "dt_conclusao": _ordens[id_os]["dt_conclusao"],
+            "dt_inicio": garantia["dt_inicio"], "prazo_dias": garantia["prazo_dias"],
+            "dt_fim": _fim_garantia(garantia), "cobertura": garantia["cobertura"]}
+
+
+def listar_retornos():
+    retornos = {}
+    for id_os, ordem in _ordens.items():
+        ativa = garantia_ativa(ordem["id_equipamento"], ordem["dt_abertura"], ignorar_os=id_os)
+        if ativa:
+            retornos[id_os] = ativa["id_ordem_servico"]
+    return retornos
+
+
+def listar_garantias():
+    return {id_os: _fim_garantia(g) for id_os, g in _garantias.items()}
+
+
+def obter_garantia(id_ordem_servico):
+    id_ordem_servico = _validar_id(id_ordem_servico, "id da ordem de servico")
+    garantia = _garantias.get(id_ordem_servico)
+    if garantia is None:
+        return None
+    return {"id_ordem_servico": id_ordem_servico, "dt_inicio": garantia["dt_inicio"],
+            "prazo_dias": garantia["prazo_dias"], "dt_fim": _fim_garantia(garantia),
+            "cobertura": garantia["cobertura"]}
+
+
+def salvar_garantia(id_ordem_servico, prazo_dias=PRAZO_PADRAO, cobertura=None):
+    id_ordem_servico = _validar_id(id_ordem_servico, "id da ordem de servico")
+    try:
+        prazo = int(prazo_dias)
+    except (TypeError, ValueError):
+        raise ErroOrdemServico("O prazo da garantia deve ser um numero inteiro de dias.") from None
+    if not 1 <= prazo <= 365:
+        raise ErroOrdemServico("O prazo da garantia deve estar entre 1 e 365 dias.")
+    cobertura = (cobertura or "").strip()
+    if len(cobertura) > 200:
+        raise ErroOrdemServico("A cobertura da garantia deve ter no maximo 200 caracteres.")
+    ordem = _ordens.get(id_ordem_servico)
+    if ordem is None:
+        raise ErroOrdemServico(f"A ordem de servico {id_ordem_servico} nao foi encontrada.")
+    if ordem["id_status_os"] != 3 or ordem["dt_conclusao"] is None:
+        raise ErroOrdemServico("A garantia so pode ser registrada em OS concluida e com data de conclusao.")
+    _garantias[id_ordem_servico] = {"dt_inicio": ordem["dt_conclusao"].date(), "prazo_dias": prazo,
+                                    "cobertura": cobertura or None}
+
+
+def remover_garantia(id_ordem_servico):
+    id_ordem_servico = _validar_id(id_ordem_servico, "id da ordem de servico")
+    _garantias.pop(id_ordem_servico, None)
