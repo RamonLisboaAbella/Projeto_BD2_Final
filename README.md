@@ -9,8 +9,8 @@ Além da modelagem e dos scripts DDL/DML, o projeto conta com uma aplicação de
 Ramon Lisboa Abella - [RamonLisboaAbella](https://github.com/RamonLisboaAbella)<br>
 Rafael Frassetto Pereira - [rafafrassetto](https://github.com/rafafrassetto)<br>
 Gabriel Patricio Possamai Della - [GabrielPossamaiDella](https://github.com/GabrielPossamaiDella)<br>
-gclanzarini - [gclanzarini](https://github.com/gclanzarini)<br>
-Maria Luiza - [MariaLuizaCR](https://github.com/MariaLuizaCR) 
+Gabriel Lanzarini - [gclanzarini](https://github.com/gclanzarini)<br>
+Maria Luiza Carvalho Rocha - [MariaLuizaCR](https://github.com/MariaLuizaCR) 
 
 ### Modelo Físico
 

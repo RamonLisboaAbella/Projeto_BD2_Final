@@ -87,7 +87,11 @@ def main():
         ("equipamento inexistente é recusado (FK)",
          lambda: os_dao.inserir_ordem(2_000_000_000, None, None, "x")),
         ("conclusão anterior à abertura é recusada (CHECK)",
-         lambda: os_dao.atualizar_ordem(novo_id, id_equipamento, id_tecnico, 1, "x", "2000-01-01")),
+         lambda: os_dao.atualizar_ordem(novo_id, id_equipamento, id_tecnico, 3, "x", "2000-01-01")),
+        ("OS concluída sem data de conclusão é recusada",
+         lambda: os_dao.atualizar_ordem(novo_id, id_equipamento, id_tecnico, 3, "x")),
+        ("data de conclusão em OS não concluída é recusada",
+         lambda: os_dao.atualizar_ordem(novo_id, id_equipamento, id_tecnico, 2, "x", "2099-01-01")),
     ):
         try:
             chamada()

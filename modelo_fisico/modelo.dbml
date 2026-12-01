@@ -75,6 +75,9 @@ ON equipamento(id_cliente);
 CREATE INDEX ix_equipamento_tipo
 ON equipamento(id_tipo_equipamento);
 
+CREATE INDEX ix_equipamento_tipo_ranking
+ON equipamento(id_tipo_equipamento);
+
 CREATE INDEX ix_equipamento_marca
 ON equipamento(id_marca);
 
@@ -95,7 +98,7 @@ CREATE TABLE ordem_servico (
     id_ordem_servico INT IDENTITY(1,1) PRIMARY KEY,
     id_equipamento INT NOT NULL,
     id_tecnico SMALLINT,
-    status VARCHAR(30) NOT NULL DEFAULT 'Aberta',
+    status TINYINT NOT NULL DEFAULT 1,
     dt_abertura DATETIME NOT NULL DEFAULT GETDATE(),
     dt_conclusao DATETIME,
     defeito_relatado VARCHAR(300) NOT NULL,
@@ -109,32 +112,25 @@ CREATE TABLE ordem_servico (
         REFERENCES tecnico(id_tecnico),
 
     CONSTRAINT ck_os_status
-        CHECK (status IN (
-            'Aberta', 'Em Análise', 'Aguardando Aprovação', 'Aguardando Peça',
-            'Em Reparo', 'Em Testes', 'Pronta para Retirada', 'Concluída',
-            'Cancelada', 'Aguardando Diagnóstico', 'Orçamento Enviado', 'Orçamento Aprovado',
-            'Orçamento Recusado', 'Em Limpeza Preventiva', 'Em Backup de Dados', 'Aguardando Pagamento',
-            'Em Garantia', 'Retorno de Garantia', 'Enviada a Terceirizada', 'Sem Reparo'
-        )),
+        CHECK (status IN (1, 2, 3)),
 
     CONSTRAINT ck_os_datas
         CHECK (dt_conclusao IS NULL OR dt_conclusao >= dt_abertura)
 );
 
 CREATE INDEX ix_os_equipamento
-ON ordem_servico(id_equipamento);
+ON ordem_servico(id_equipamento, dt_abertura);
 
 CREATE INDEX ix_os_tecnico
-ON ordem_servico(id_tecnico);
+ON ordem_servico(id_tecnico, status);
 
 CREATE INDEX ix_os_status
-ON ordem_servico(status);
+ON ordem_servico(status, dt_abertura);
 
--- STATUS DA OS (texto, validado pelo CHECK ck_os_status):
--- Aberta, Em Análise, Aguardando Aprovação, Aguardando Peça, Em Reparo, Em Testes,
--- Pronta para Retirada, Concluída, Cancelada, Aguardando Diagnóstico, Orçamento Enviado,
--- Orçamento Aprovado, Orçamento Recusado, Em Limpeza Preventiva, Em Backup de Dados,
--- Aguardando Pagamento, Em Garantia, Retorno de Garantia, Enviada a Terceirizada, Sem Reparo
+CREATE INDEX ix_os_tempo_servico
+ON ordem_servico(id_ordem_servico);
+
+-- STATUS DA OS (validado pelo CHECK ck_os_status): 1 = aberta, 2 = em andamento, 3 = concluída
 
 -- 7. SERVIÇO
 CREATE TABLE servico (
@@ -237,6 +233,9 @@ ON peca(id_fornecedor);
 CREATE INDEX ix_peca_categoria
 ON peca(id_categoria_peca);
 
+CREATE INDEX ix_peca_reposicao
+ON peca(estoque_atual);
+
 -- 12. PEÇAS DA ORDEM DE SERVIÇO
 CREATE TABLE os_peca (
     id_ordem_servico INT NOT NULL,
@@ -263,7 +262,7 @@ CREATE TABLE os_peca (
 );
 
 CREATE INDEX ix_os_peca_peca
-ON os_peca(id_peca);
+ON os_peca(id_peca, id_ordem_servico);
 
 -- 13. FORMA DE PAGAMENTO
 CREATE TABLE forma_pagamento (
@@ -304,12 +303,15 @@ ON pagamento(id_ordem_servico);
 CREATE INDEX ix_pagamento_forma
 ON pagamento(id_forma_pagamento);
 
+CREATE INDEX ix_pagamento_trigger
+ON pagamento(id_pagamento);
+
 -- 15. HISTÓRICO DE STATUS DA OS
 CREATE TABLE historico_status_os (
     id_historico INT IDENTITY(1,1) PRIMARY KEY,
     id_ordem_servico INT NOT NULL,
-    status_anterior VARCHAR(30),
-    status_novo VARCHAR(30) NOT NULL,
+    status_anterior TINYINT,
+    status_novo TINYINT NOT NULL,
     dt_alteracao DATETIME NOT NULL DEFAULT GETDATE(),
 
     CONSTRAINT fk_historico_os
@@ -317,22 +319,13 @@ CREATE TABLE historico_status_os (
         REFERENCES ordem_servico(id_ordem_servico),
 
     CONSTRAINT ck_historico_status_anterior
-        CHECK (status_anterior IS NULL OR status_anterior IN (
-            'Aberta', 'Em Análise', 'Aguardando Aprovação', 'Aguardando Peça',
-            'Em Reparo', 'Em Testes', 'Pronta para Retirada', 'Concluída',
-            'Cancelada', 'Aguardando Diagnóstico', 'Orçamento Enviado', 'Orçamento Aprovado',
-            'Orçamento Recusado', 'Em Limpeza Preventiva', 'Em Backup de Dados', 'Aguardando Pagamento',
-            'Em Garantia', 'Retorno de Garantia', 'Enviada a Terceirizada', 'Sem Reparo'
-        )),
+        CHECK (status_anterior IS NULL OR status_anterior IN (1, 2, 3)),
 
     CONSTRAINT ck_historico_status_novo
-        CHECK (status_novo IN (
-            'Aberta', 'Em Análise', 'Aguardando Aprovação', 'Aguardando Peça',
-            'Em Reparo', 'Em Testes', 'Pronta para Retirada', 'Concluída',
-            'Cancelada', 'Aguardando Diagnóstico', 'Orçamento Enviado', 'Orçamento Aprovado',
-            'Orçamento Recusado', 'Em Limpeza Preventiva', 'Em Backup de Dados', 'Aguardando Pagamento',
-            'Em Garantia', 'Retorno de Garantia', 'Enviada a Terceirizada', 'Sem Reparo'
-        ))
+        CHECK (status_novo IN (1, 2, 3)),
+
+    CONSTRAINT ck_historico_status_mudou
+        CHECK (status_anterior IS NULL OR status_anterior <> status_novo)
 );
 
 CREATE INDEX ix_historico_os_data

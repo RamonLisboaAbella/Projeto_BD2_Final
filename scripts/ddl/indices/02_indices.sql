@@ -1,3 +1,6 @@
+USE manutencao_computadores;
+GO
+
 -- ÍNDICE PARA FUNCTION: fn_tempo_servico
 
 CREATE NONCLUSTERED INDEX ix_os_tempo_servico

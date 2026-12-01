@@ -1,7 +1,7 @@
 USE manutencao_computadores;
 GO
 
--- Carga de dados de exemplo das 17 tabelas do modelo, na ordem das chaves estrangeiras:
+-- Carga de dados de exemplo das 16 tabelas do modelo, na ordem das chaves estrangeiras:
 -- primeiro as tabelas base e depois as de movimentação e associativas.
 -- Datas DATETIME no formato ISO (AAAA-MM-DDThh:mm:ss), que não depende do idioma do servidor.
 

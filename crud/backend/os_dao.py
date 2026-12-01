@@ -30,6 +30,7 @@ class ErroOrdemServico(Exception):
 
 # ordem_servico.status (ck_os_status)
 STATUS_OS = {1: "Aberta", 2: "Em andamento", 3: "Concluída"}
+STATUS_CONCLUIDA = 3
 
 # Mensagens amigáveis para as constraints do script DDL
 MENSAGENS_CONSTRAINTS = {
@@ -119,6 +120,14 @@ def _validar_data(valor, campo):
         return datetime.fromisoformat(str(valor).strip())
     except ValueError:
         raise ErroOrdemServico(f"O campo {campo} deve estar no formato AAAA-MM-DD ou AAAA-MM-DD HH:MM.") from None
+
+
+def _validar_conclusao(id_status_os, dt_conclusao):
+    """A data de conclusão existe se, e somente se, a OS estiver concluída."""
+    if id_status_os == STATUS_CONCLUIDA and dt_conclusao is None:
+        raise ErroOrdemServico("Informe a data de conclusão da OS concluída.")
+    if id_status_os != STATUS_CONCLUIDA and dt_conclusao is not None:
+        raise ErroOrdemServico("A data de conclusão só pode ser informada quando a OS está concluída.")
 
 
 def _validar_itens(itens):
@@ -250,6 +259,7 @@ def inserir_ordem(id_equipamento, id_tecnico, id_status_os, defeito_relatado, it
 
     id_tecnico é opcional (OS ainda sem técnico). Se id_status_os for None,
     vale o DEFAULT da tabela (1 = Aberta). dt_abertura recebe GETDATE().
+    Uma OS inserida já concluída recebe a mesma data em dt_abertura e dt_conclusao.
     """
     id_equipamento = _validar_id(id_equipamento, "equipamento")
     id_tecnico = _validar_id(id_tecnico, "técnico", obrigatorio=False)
@@ -261,6 +271,11 @@ def inserir_ordem(id_equipamento, id_tecnico, id_status_os, defeito_relatado, it
         if id_status_os is None:
             sql_insert = "INSERT INTO ordem_servico (id_equipamento, id_tecnico, defeito_relatado) VALUES (?, ?, ?);"
             parametros = (id_equipamento, id_tecnico, defeito_relatado)
+        elif id_status_os == STATUS_CONCLUIDA:
+            sql_insert = ("DECLARE @agora DATETIME = GETDATE(); "
+                          "INSERT INTO ordem_servico (id_equipamento, id_tecnico, status, defeito_relatado, "
+                          "dt_abertura, dt_conclusao) VALUES (?, ?, ?, ?, @agora, @agora);")
+            parametros = (id_equipamento, id_tecnico, id_status_os, defeito_relatado)
         else:
             sql_insert = ("INSERT INTO ordem_servico (id_equipamento, id_tecnico, status, defeito_relatado) "
                           "VALUES (?, ?, ?, ?);")
@@ -295,6 +310,7 @@ def atualizar_ordem(id_ordem_servico, id_equipamento, id_tecnico, id_status_os,
     id_status_os = _validar_id(id_status_os, "status")
     defeito_relatado = _validar_defeito(defeito_relatado)
     dt_conclusao = _validar_data(dt_conclusao, "data de conclusão")
+    _validar_conclusao(id_status_os, dt_conclusao)
     itens = _validar_itens(itens)
 
     def operacao(cursor):
